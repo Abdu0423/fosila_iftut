@@ -100,9 +100,11 @@
                       v-model.number="form.credits"
                       label="Количество кредитов *"
                       type="number"
-                      min="1"
+                      min="0.5"
                       max="10"
+                      step="any"
                       variant="outlined"
+                      hint="Например: 1.5 или 3"
                       :error-messages="errors.credits"
                       required
                     />
@@ -278,7 +280,7 @@
                 <p class="mb-2"><strong>Кафедра:</strong> Кафедра, которая ведёт предмет</p>
                 <p class="mb-2"><strong>Группа:</strong> Группа студентов</p>
                 <p class="mb-2"><strong>Семестр:</strong> От 1 до 10</p>
-                <p class="mb-2"><strong>Кредиты:</strong> От 1 до 10 кредитов</p>
+                <p class="mb-2"><strong>Кредиты:</strong> От 0.5 до 10 кредитов (возможны дробные, например 1.5)</p>
                 <p class="mb-2"><strong>Год обучения:</strong> Академический год</p>
                 <p class="mb-2"><strong>1-й ДР:</strong> Дата первого дистанционного рубежа</p>
                 <p class="mb-2"><strong>2-й ДР:</strong> Дата второго дистанционного рубежа</p>

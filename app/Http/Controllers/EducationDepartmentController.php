@@ -801,19 +801,7 @@ class EducationDepartmentController extends Controller
         
         $this->checkRole($user);
         
-        $validated = $request->validate([
-            'subject_id' => 'required|exists:subjects,id',
-            'department_id' => 'required|exists:departments,id',
-            'group_id' => 'required|exists:groups,id',
-            'semester' => 'required|integer|min:1|max:10',
-            'credits' => 'required|integer|min:1|max:10',
-            'study_year' => 'required|integer|min:2020|max:2030',
-            'scheduled_at' => 'nullable|date',
-            'distance_control_1_date' => 'nullable|date',
-            'distance_control_2_date' => 'nullable|date',
-            'is_active' => 'boolean',
-            'has_coursework' => 'boolean',
-        ]);
+        $validated = $this->validateEducationSchedule($request);
         
         $validated['teacher_id'] = null;
         Schedule::create($validated);
@@ -859,12 +847,29 @@ class EducationDepartmentController extends Controller
         
         $this->checkRole($user);
         
-        $validated = $request->validate([
+        $validated = $this->validateEducationSchedule($request);
+        
+        $validated['teacher_id'] = null;
+        $schedule->update($validated);
+        
+        return redirect()->route($this->scheduleIndexRoute())
+            ->with('success', __('messages.updated_successfully', ['resource' => __('education_department.schedules_title')]));
+    }
+
+    private function validateEducationSchedule(Request $request): array
+    {
+        if ($request->filled('credits') && is_string($request->input('credits'))) {
+            $request->merge([
+                'credits' => str_replace(',', '.', trim($request->input('credits'))),
+            ]);
+        }
+
+        return $request->validate([
             'subject_id' => 'required|exists:subjects,id',
             'department_id' => 'required|exists:departments,id',
             'group_id' => 'required|exists:groups,id',
             'semester' => 'required|integer|min:1|max:10',
-            'credits' => 'required|integer|min:1|max:10',
+            'credits' => 'required|numeric|min:0.1|max:10',
             'study_year' => 'required|integer|min:2020|max:2030',
             'scheduled_at' => 'nullable|date',
             'distance_control_1_date' => 'nullable|date',
@@ -872,12 +877,6 @@ class EducationDepartmentController extends Controller
             'is_active' => 'boolean',
             'has_coursework' => 'boolean',
         ]);
-        
-        $validated['teacher_id'] = null;
-        $schedule->update($validated);
-        
-        return redirect()->route($this->scheduleIndexRoute())
-            ->with('success', __('messages.updated_successfully', ['resource' => __('education_department.schedules_title')]));
     }
     
     /**

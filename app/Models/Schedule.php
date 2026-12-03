@@ -32,7 +32,7 @@ class Schedule extends Model
 
     protected $casts = [
         'semester' => 'integer',
-        'credits' => 'integer',
+        'credits' => 'float',
         'study_year' => 'integer',
         'order' => 'integer',
         'scheduled_at' => 'datetime',

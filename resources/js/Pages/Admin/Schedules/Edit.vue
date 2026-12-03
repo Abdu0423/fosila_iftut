@@ -103,9 +103,11 @@
                       v-model.number="form.credits"
                       label="Количество кредитов *"
                       type="number"
-                      min="1"
+                      min="0.5"
                       max="10"
+                      step="any"
                       variant="outlined"
+                      hint="Например: 1.5 или 3"
                       :error-messages="errors.credits"
                       required
                     />
@@ -364,7 +366,7 @@
                 <p class="mb-2"><strong>Кафедра:</strong> Кафедра, которая ведёт предмет</p>
                 <p class="mb-2"><strong>Группа:</strong> Группа студентов</p>
                 <p class="mb-2"><strong>Семестр:</strong> 1 или 2 семестр</p>
-                <p class="mb-2"><strong>Кредиты:</strong> От 1 до 10 кредитов</p>
+                <p class="mb-2"><strong>Кредиты:</strong> От 0.5 до 10 кредитов (возможны дробные, например 1.5)</p>
               </div>
             </v-card-text>
           </v-card>
@@ -456,7 +458,7 @@ const form = useForm({
   department_id: props.schedule?.department_id || null,
   group_id: props.schedule?.group_id || null,
   semester: props.schedule?.semester || null,
-  credits: props.schedule?.credits || 3,
+  credits: props.schedule?.credits != null ? Number(props.schedule.credits) : 3,
   study_year: props.schedule?.study_year || new Date().getFullYear(),
   scheduled_at: props.schedule?.scheduled_at ? formatDateTimeForInput(props.schedule.scheduled_at) : '',
   distance_control_1_date: props.schedule?.distance_control_1_date || null,

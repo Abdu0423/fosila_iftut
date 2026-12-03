@@ -198,22 +198,7 @@ class ScheduleController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'subject_id' => 'required|exists:subjects,id',
-            'department_id' => 'required|exists:departments,id',
-            'group_id' => 'required|exists:groups,id',
-            'semester' => 'required|integer|min:1|max:10',
-            'credits' => 'required|integer|min:1|max:10',
-            'study_year' => 'required|integer|min:2020|max:2030',
-            'scheduled_at' => 'nullable|date',
-            'distance_control_1_date' => 'nullable|date',
-            'distance_control_2_date' => 'nullable|date',
-            'is_active' => 'boolean',
-            'syllabus_ids' => 'nullable|array',
-            'syllabus_ids.*' => 'exists:syllabuses,id',
-            'lesson_ids' => 'nullable|array',
-            'lesson_ids.*' => 'exists:lessons,id',
-        ]);
+        $validated = $this->validateSchedulePayload($request);
 
         $schedule = Schedule::create($validated);
 
@@ -288,21 +273,7 @@ class ScheduleController extends Controller
     public function update(Request $request, Schedule $schedule)
     {
         $this->assertDepartmentSchedule($schedule);
-        $validated = $request->validate([
-            'subject_id' => 'required|exists:subjects,id',
-            'department_id' => 'required|exists:departments,id',
-            'group_id' => 'required|exists:groups,id',
-            'semester' => 'required|integer|min:1|max:10',
-            'credits' => 'required|integer|min:1|max:10',
-            'study_year' => 'required|integer|min:2020|max:2030',
-            'scheduled_at' => 'nullable|date',
-            'distance_control_1_date' => 'nullable|date',
-            'distance_control_2_date' => 'nullable|date',
-            'is_active' => 'boolean',
-            'syllabus_ids' => 'nullable|array',
-            'syllabus_ids.*' => 'exists:syllabuses,id',
-            'lesson_ids' => 'nullable|array',
-            'lesson_ids.*' => 'exists:lessons,id',
+        $validated = $this->validateSchedulePayload($request, [
             // Даты экзаменов
             'periodic_exam_1_date' => 'nullable|date',
             'periodic_exam_2_date' => 'nullable|date',
@@ -555,6 +526,32 @@ class ScheduleController extends Controller
         }
 
         return response()->json(['success' => true]);
+    }
+
+    private function validateSchedulePayload(Request $request, array $extraRules = []): array
+    {
+        if ($request->filled('credits') && is_string($request->input('credits'))) {
+            $request->merge([
+                'credits' => str_replace(',', '.', trim($request->input('credits'))),
+            ]);
+        }
+
+        return $request->validate(array_merge([
+            'subject_id' => 'required|exists:subjects,id',
+            'department_id' => 'required|exists:departments,id',
+            'group_id' => 'required|exists:groups,id',
+            'semester' => 'required|integer|min:1|max:10',
+            'credits' => 'required|numeric|min:0.1|max:10',
+            'study_year' => 'required|integer|min:2020|max:2030',
+            'scheduled_at' => 'nullable|date',
+            'distance_control_1_date' => 'nullable|date',
+            'distance_control_2_date' => 'nullable|date',
+            'is_active' => 'boolean',
+            'syllabus_ids' => 'nullable|array',
+            'syllabus_ids.*' => 'exists:syllabuses,id',
+            'lesson_ids' => 'nullable|array',
+            'lesson_ids.*' => 'exists:lessons,id',
+        ], $extraRules));
     }
 
     private function assertDepartmentSchedule(Schedule $schedule): void

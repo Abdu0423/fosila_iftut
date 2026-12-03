@@ -139,8 +139,9 @@
                             v-model.number="schedule.credits"
                             label="Количество кредитов *"
                             type="number"
-                            min="1"
+                            min="0.5"
                             max="10"
+                            step="any"
                             variant="outlined"
                             density="compact"
                             required
