@@ -23,7 +23,7 @@ class ScheduleController extends Controller
         $query = Schedule::with([
             'subject:id,name',
             'teacher:id,name,last_name,middle_name',
-            'department:id,name',
+            'department:id,name,short_name',
             'group:id,name',
         ]);
         $missingDepartment = false;
@@ -88,7 +88,7 @@ class ScheduleController extends Controller
 
         $subjects = Subject::query()->orderBy('name')->get(['id', 'name']);
         $groups = Group::query()->orderBy('name')->get(['id', 'name']);
-        $departments = Department::orderBy('name')->get(['id', 'name']);
+        $departments = $this->departmentOptions();
 
         $teachers = collect();
         if ($user->canAssignScheduleTeacher()) {
@@ -174,7 +174,7 @@ class ScheduleController extends Controller
     {
         $subjects = Subject::all();
         $groups = Group::all();
-        $departments = Department::orderBy('name')->get(['id', 'name']);
+        $departments = $this->departmentOptions();
         $syllabuses = Syllabus::with(['creator'])->get();
         $lessons = Lesson::with(['subject'])->get();
 
@@ -245,7 +245,7 @@ class ScheduleController extends Controller
         
         $subjects = Subject::all();
         $groups = Group::all();
-        $departments = Department::orderBy('name')->get(['id', 'name']);
+        $departments = $this->departmentOptions();
         $syllabuses = Syllabus::with(['creator'])->get();
         $lessons = Lesson::with(['subject'])->get();
 
@@ -421,7 +421,7 @@ class ScheduleController extends Controller
     {
         $lessons = Lesson::with(['subject'])->get();
         $groups = Group::all();
-        $departments = Department::orderBy('name')->get(['id', 'name']);
+        $departments = $this->departmentOptions();
 
         return spa('Admin/Schedules/BulkCreate', [
             'lessons' => $lessons,
@@ -526,6 +526,11 @@ class ScheduleController extends Controller
         }
 
         return response()->json(['success' => true]);
+    }
+
+    private function departmentOptions()
+    {
+        return Department::orderBy('name')->get(['id', 'name', 'short_name']);
     }
 
     private function validateSchedulePayload(Request $request, array $extraRules = []): array

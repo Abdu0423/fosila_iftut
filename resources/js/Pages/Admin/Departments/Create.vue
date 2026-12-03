@@ -42,6 +42,7 @@ defineProps({
 
 const form = useForm({
   name: '',
+  short_name: '',
   code: '',
   faculty_id: null,
   user_id: null,

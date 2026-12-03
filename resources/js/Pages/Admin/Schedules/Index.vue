@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <Layout role="admin">
     <v-container fluid>
       <!-- Заголовок -->
@@ -200,8 +200,10 @@ const groupOptions = computed(() => (props.groups || []).map((group) => ({
   value: group.id
 })))
 
+const departmentLabel = (department) => department?.short_name || department?.name || ''
+
 const departmentOptions = computed(() => (props.departments || []).map((department) => ({
-  title: department.name,
+  title: departmentLabel(department),
   value: department.id
 })))
 
@@ -245,7 +247,7 @@ const sheetColumns = computed(() => [
     options: departmentOptions.value,
     filterChoices: departmentOptions.value.map((department) => department.title).filter(Boolean),
     get: (row) => row.department_id,
-    text: (row) => row.department?.name || ''
+    text: (row) => departmentLabel(row.department)
   },
   {
     key: 'teacher_id',
@@ -408,8 +410,8 @@ const sortedSchedules = computed(() => {
           bValue = b.group?.name || ''
           break
         case 'department':
-          aValue = a.department?.name || ''
-          bValue = b.department?.name || ''
+          aValue = departmentLabel(a.department)
+          bValue = departmentLabel(b.department)
           break
         case 'semester':
           aValue = a.semester || 0

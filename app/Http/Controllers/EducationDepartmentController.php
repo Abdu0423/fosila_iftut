@@ -34,69 +34,69 @@ class EducationDepartmentController extends Controller
     public function dashboard()
     {
         $user = auth()->user();
-        
+
         // Проверяем роль
         $this->checkRole($user);
-        
+
         // Статистика
         $stats = [
             'total_users' => User::count(),
-            'total_teachers' => User::whereHas('role', function($q) {
+            'total_teachers' => User::whereHas('role', function ($q) {
                 $q->where('name', 'teacher');
             })->count(),
-            'total_students' => User::whereHas('role', function($q) {
+            'total_students' => User::whereHas('role', function ($q) {
                 $q->where('name', 'student');
             })->count(),
             'total_subjects' => Subject::count(),
             'total_schedules' => Schedule::count(),
         ];
-        
+
         return spa('EducationDepartment/Dashboard', [
             'stats' => $stats,
         ]);
     }
-    
+
     /**
      * Страница пользователей
      */
     public function users(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $query = User::with('role', 'group');
-        
+
         // Ограничиваем только студентами
-        $query->whereHas('role', function($q) {
+        $query->whereHas('role', function ($q) {
             $q->where('name', 'student');
         });
-        
+
         // Поиск по ФИО, email, телефону
         if ($request->has('search')) {
             $search = trim($request->search);
             if (!empty($search)) {
                 $searchLower = mb_strtolower($search);
-                
-                $query->where(function($q) use ($search, $searchLower) {
+
+                $query->where(function ($q) use ($search, $searchLower) {
                     // Поиск по отдельным полям (нечувствительный к регистру)
                     $q->whereRaw('LOWER(name) LIKE ?', ["%{$searchLower}%"])
-                      ->orWhereRaw('LOWER(last_name) LIKE ?', ["%{$searchLower}%"])
-                      ->orWhereRaw('LOWER(middle_name) LIKE ?', ["%{$searchLower}%"])
-                      ->orWhereRaw('LOWER(email) LIKE ?', ["%{$searchLower}%"])
-                      ->orWhere('phone', 'like', "%{$search}%");
-                    
+                        ->orWhereRaw('LOWER(last_name) LIKE ?', ["%{$searchLower}%"])
+                        ->orWhereRaw('LOWER(middle_name) LIKE ?', ["%{$searchLower}%"])
+                        ->orWhereRaw('LOWER(email) LIKE ?', ["%{$searchLower}%"])
+                        ->orWhere('phone', 'like', "%{$search}%");
+
                     // Поиск по полному ФИО (если есть пробелы)
                     if (strpos($search, ' ') !== false) {
                         $searchParts = array_filter(array_map('trim', explode(' ', $search)));
                         if (count($searchParts) > 1) {
-                            $q->orWhere(function($subQ) use ($searchParts) {
+                            $q->orWhere(function ($subQ) use ($searchParts) {
                                 foreach ($searchParts as $part) {
                                     $partLower = mb_strtolower($part);
-                                    $subQ->where(function($p) use ($partLower) {
+                                    $subQ->where(function ($p) use ($partLower) {
                                         $p->whereRaw('LOWER(name) LIKE ?', ["%{$partLower}%"])
-                                          ->orWhereRaw('LOWER(last_name) LIKE ?', ["%{$partLower}%"])
-                                          ->orWhereRaw('LOWER(middle_name) LIKE ?', ["%{$partLower}%"]);
+                                            ->orWhereRaw('LOWER(last_name) LIKE ?', ["%{$partLower}%"])
+                                            ->orWhereRaw('LOWER(middle_name) LIKE ?', ["%{$partLower}%"]);
                                     });
                                 }
                             });
@@ -105,14 +105,14 @@ class EducationDepartmentController extends Controller
                 });
             }
         }
-        
+
         // Фильтр по группе
         if ($request->has('group') && $request->group) {
             $query->where('group_id', $request->group);
         }
-        
+
         $users = $query->orderBy('last_name')->orderBy('name')->orderBy('middle_name')->paginate(20);
-        
+
         // Получаем список групп для фильтра
         $groups = Group::where('status', 'active')
             ->orderBy('name')
@@ -124,21 +124,21 @@ class EducationDepartmentController extends Controller
                     'display_name' => $group->full_name
                 ];
             });
-        
+
         return spa('EducationDepartment/Users/Index', [
             'users' => $users,
             'groups' => $groups,
             'filters' => $request->only(['search', 'group']),
         ]);
     }
-    
+
     /**
      * Показать форму создания пользователя
      */
     public function createUser()
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
 
         $groups = Group::where('status', 'active')
@@ -156,16 +156,16 @@ class EducationDepartmentController extends Controller
             'groups' => $groups
         ]);
     }
-    
+
     /**
      * Сохранить нового пользователя
      */
     public function storeUser(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         try {
             $validated = $request->validate([
                 'name' => 'required|string|max:255',
@@ -216,27 +216,27 @@ class EducationDepartmentController extends Controller
                     'email' => __('controllers.email_exists')
                 ])->withInput();
             }
-            
+
             return back()->withErrors($e->errors())->withInput();
         } catch (\Exception $e) {
             return back()->with('error', __('controllers.error_creating', ['message' => $e->getMessage()]))->withInput();
         }
     }
-    
+
     /**
      * Показать форму редактирования пользователя
      */
     public function editUser(User $user)
     {
         $authUser = auth()->user();
-        
+
         $this->checkRole($authUser);
-        
+
         // Проверяем, что редактируемый пользователь - teacher или student
         if (!$user->role || !in_array($user->role->name, ['teacher', 'student'])) {
             abort(403, 'Можно редактировать только преподавателей и студентов');
         }
-        
+
         // Только роли преподавателя и студента
         $roles = Role::whereIn('name', ['teacher', 'student'])->get()->map(function ($role) {
             return [
@@ -283,21 +283,21 @@ class EducationDepartmentController extends Controller
             'groups' => $groups
         ]);
     }
-    
+
     /**
      * Обновить пользователя
      */
     public function updateUser(Request $request, User $user)
     {
         $authUser = auth()->user();
-        
+
         $this->checkRole($authUser);
-        
+
         // Проверяем, что редактируемый пользователь - teacher или student
         if (!$user->role || !in_array($user->role->name, ['teacher', 'student'])) {
             abort(403, 'Можно редактировать только преподавателей и студентов');
         }
-        
+
         try {
             $validated = $request->validate([
                 'name' => 'required|string|max:255',
@@ -366,7 +366,7 @@ class EducationDepartmentController extends Controller
                     'email' => __('controllers.email_exists')
                 ])->withInput();
             }
-            
+
             return back()->withErrors($e->errors())->withInput();
         } catch (\Exception $e) {
             \Log::error('Ошибка при обновлении пользователя', [
@@ -377,7 +377,7 @@ class EducationDepartmentController extends Controller
             return back()->with('error', __('controllers.error_updating', ['message' => $e->getMessage()]))->withInput();
         }
     }
-    
+
     /**
      * Получить отображаемое имя роли
      */
@@ -463,28 +463,28 @@ class EducationDepartmentController extends Controller
         // Если ничего не подошло, возвращаем null (не валидный номер)
         return null;
     }
-    
+
     /**
      * Страница групп
      */
     public function groups(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $query = Group::query();
-        
+
         // Поиск
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('enrollment_year', 'like', "%{$search}%")
-                  ->orWhere('graduation_year', 'like', "%{$search}%");
+                    ->orWhere('enrollment_year', 'like', "%{$search}%")
+                    ->orWhere('graduation_year', 'like', "%{$search}%");
             });
         }
-        
+
         // Фильтр по статусу
         if ($request->filled('status')) {
             $status = $request->status;
@@ -495,9 +495,9 @@ class EducationDepartmentController extends Controller
                 $query->where('status', $status);
             }
         }
-        
+
         $groups = $query->with(['department', 'specialty'])->withCount('users')->orderBy('name')->get();
-        
+
         return spa('EducationDepartment/Groups/Index', [
             'groups' => $groups,
             'departments' => Department::orderBy('name')->get(['id', 'name']),
@@ -505,16 +505,16 @@ class EducationDepartmentController extends Controller
             'filters' => $request->only(['search', 'status']),
         ]);
     }
-    
+
     /**
      * Показать форму создания группы
      */
     public function createGroup()
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $departments = Department::all()->map(function ($dept) {
             return [
                 'id' => $dept->id,
@@ -522,7 +522,7 @@ class EducationDepartmentController extends Controller
                 'display_name' => $dept->name
             ];
         });
-        
+
         $specialties = Specialty::all()->map(function ($spec) {
             return [
                 'id' => $spec->id,
@@ -536,7 +536,7 @@ class EducationDepartmentController extends Controller
             'specialties' => $specialties
         ]);
     }
-    
+
     /**
      * Валидация и нормализация данных группы.
      */
@@ -552,7 +552,7 @@ class EducationDepartmentController extends Controller
             'specialty_id' => 'nullable|exists:specialties,id',
         ]);
 
-        if (empty($validated['department_id']) && ! empty($validated['specialty_id'])) {
+        if (empty($validated['department_id']) && !empty($validated['specialty_id'])) {
             $validated['department_id'] = Specialty::whereKey($validated['specialty_id'])->value('department_id');
         }
 
@@ -570,24 +570,24 @@ class EducationDepartmentController extends Controller
     public function storeGroup(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         Group::create($this->validateGroupPayload($request));
-        
+
         return redirect()->route('education.groups.index')
             ->with('success', __('controllers.group_created'));
     }
-    
+
     /**
      * Показать форму редактирования группы
      */
     public function editGroup(Group $group)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $departments = Department::all()->map(function ($dept) {
             return [
                 'id' => $dept->id,
@@ -595,7 +595,7 @@ class EducationDepartmentController extends Controller
                 'display_name' => $dept->name
             ];
         });
-        
+
         $specialties = Specialty::all()->map(function ($spec) {
             return [
                 'id' => $spec->id,
@@ -620,31 +620,31 @@ class EducationDepartmentController extends Controller
             'specialties' => $specialties
         ]);
     }
-    
+
     /**
      * Обновить группу
      */
     public function updateGroup(Request $request, Group $group)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $group->update($this->validateGroupPayload($request, $group));
-        
+
         return redirect()->route('education.groups.index')
             ->with('success', __('controllers.group_updated'));
     }
-    
+
     /**
      * Страница расписаний
      */
     public function schedules(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         // Загружаем все расписания без фильтрации (фильтрация на клиенте)
         $schedules = Schedule::with(['group', 'subject', 'teacher', 'department'])
             ->orderBy('scheduled_at', 'desc')
@@ -661,24 +661,24 @@ class EducationDepartmentController extends Controller
             'departments' => $departments,
         ]);
     }
-    
+
     /**
      * Страница предметов
      */
     public function subjects(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $query = Subject::with('department');
-        
+
         // Поиск
         if ($request->has('search')) {
             $search = $request->search;
             $query->where('name', 'like', "%{$search}%");
         }
-        
+
         $subjects = $query->orderBy('name')->get();
 
         return spa('EducationDepartment/Subjects/Index', [
@@ -687,94 +687,94 @@ class EducationDepartmentController extends Controller
             'filters' => $request->only(['search']),
         ]);
     }
-    
+
     /**
      * Показать форму создания предмета
      */
     public function createSubject()
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $departments = Department::all();
-        
+
         return spa('EducationDepartment/Subjects/Create', [
             'departments' => $departments,
         ]);
     }
-    
+
     /**
      * Сохранить новый предмет
      */
     public function storeSubject(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'department_id' => 'nullable|exists:departments,id',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
-        
+
         Subject::create($validated);
-        
+
         return redirect()->route('admin.subjects.index')
             ->with('success', __('messages.created_successfully', ['resource' => __('education_department.subjects_title')]));
     }
-    
+
     /**
      * Показать форму редактирования предмета
      */
     public function editSubject(Subject $subject)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $subject->load('department');
         $departments = Department::all();
-        
+
         return spa('EducationDepartment/Subjects/Edit', [
             'subject' => $subject,
             'departments' => $departments,
         ]);
     }
-    
+
     /**
      * Обновить предмет
      */
     public function updateSubject(Request $request, Subject $subject)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'department_id' => 'nullable|exists:departments,id',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
         ]);
-        
+
         $subject->update($validated);
-        
+
         return redirect()->route('admin.subjects.index')
             ->with('success', __('messages.updated_successfully', ['resource' => __('education_department.subjects_title')]));
     }
-    
+
     /**
      * Показать форму создания расписания
      */
     public function createSchedule()
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $subjects = Subject::where('is_active', true)->get();
         $groups = Group::all()->map(function ($group) {
             return [
@@ -783,42 +783,42 @@ class EducationDepartmentController extends Controller
                 'full_name' => $group->full_name
             ];
         });
-        $departments = Department::orderBy('name')->get(['id', 'name']);
-        
+        $departments = Department::orderBy('name')->get(['id', 'name', 'short_name']);
+
         return spa('EducationDepartment/Schedules/Create', [
             'subjects' => $subjects,
             'groups' => $groups,
             'departments' => $departments,
         ]);
     }
-    
+
     /**
      * Сохранить новое расписание
      */
     public function storeSchedule(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $this->validateEducationSchedule($request);
-        
+
         $validated['teacher_id'] = null;
         Schedule::create($validated);
-        
+
         return redirect()->route($this->scheduleIndexRoute())
             ->with('success', __('messages.created_successfully', ['resource' => __('education_department.schedules_title')]));
     }
-    
+
     /**
      * Показать форму редактирования расписания
      */
     public function editSchedule(Schedule $schedule)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $schedule->load(['subject', 'teacher', 'group', 'department']);
         $subjects = Subject::where('is_active', true)->get();
         $groups = Group::all()->map(function ($group) {
@@ -828,8 +828,8 @@ class EducationDepartmentController extends Controller
                 'full_name' => $group->full_name
             ];
         });
-        $departments = Department::orderBy('name')->get(['id', 'name']);
-        
+        $departments = Department::orderBy('name')->get(['id', 'name', 'short_name']);
+
         return spa('EducationDepartment/Schedules/Edit', [
             'schedule' => $schedule,
             'subjects' => $subjects,
@@ -837,21 +837,21 @@ class EducationDepartmentController extends Controller
             'departments' => $departments,
         ]);
     }
-    
+
     /**
      * Обновить расписание
      */
     public function updateSchedule(Request $request, Schedule $schedule)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $this->validateEducationSchedule($request);
-        
+
         $validated['teacher_id'] = null;
         $schedule->update($validated);
-        
+
         return redirect()->route($this->scheduleIndexRoute())
             ->with('success', __('messages.updated_successfully', ['resource' => __('education_department.schedules_title')]));
     }
@@ -878,181 +878,185 @@ class EducationDepartmentController extends Controller
             'has_coursework' => 'boolean',
         ]);
     }
-    
+
     /**
      * Страница кафедр
      */
     public function departments(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $query = Department::query();
-        
+
         // Поиск
         if ($request->has('search') && $request->search) {
-            $query->where(function($q) use ($request) {
+            $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('code', 'like', '%' . $request->search . '%')
-                  ->orWhere('description', 'like', '%' . $request->search . '%');
+                    ->orWhere('short_name', 'like', '%' . $request->search . '%')
+                    ->orWhere('code', 'like', '%' . $request->search . '%')
+                    ->orWhere('description', 'like', '%' . $request->search . '%');
             });
         }
-        
+
         // Фильтр по статусу
         if ($request->has('status') && $request->status !== null) {
             $query->where('is_active', $request->status);
         }
-        
+
         $departments = $query->withCount('groups')
             ->orderBy('name')
             ->get();
-        
+
         return spa('EducationDepartment/Departments/Index', [
             'departments' => $departments,
         ]);
     }
-    
+
     /**
      * Показать форму создания кафедры
      */
     public function createDepartment()
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         return spa('EducationDepartment/Departments/Create');
     }
-    
+
     /**
      * Сохранить новую кафедру
      */
     public function storeDepartment(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'short_name' => 'nullable|string|max:100',
             'code' => 'nullable|string|max:50|unique:departments,code',
             'description' => 'nullable|string',
             'is_active' => 'boolean'
         ]);
-        
+
         Department::create($validated);
-        
+
         return redirect()->route('admin.departments.index')
             ->with('success', __('messages.created_successfully', ['resource' => __('education_department.departments_title')]));
     }
-    
+
     /**
      * Показать форму редактирования кафедры
      */
     public function editDepartment(Department $department)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         return spa('EducationDepartment/Departments/Edit', [
             'department' => [
                 'id' => $department->id,
                 'name' => $department->name,
+                'short_name' => $department->short_name,
                 'code' => $department->code,
                 'description' => $department->description,
                 'is_active' => $department->is_active,
             ]
         ]);
     }
-    
+
     /**
      * Обновить кафедру
      */
     public function updateDepartment(Request $request, Department $department)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'short_name' => 'nullable|string|max:100',
             'code' => 'nullable|string|max:50|unique:departments,code,' . $department->id,
             'description' => 'nullable|string',
             'is_active' => 'boolean'
         ]);
-        
+
         $department->update($validated);
-        
+
         return redirect()->route('admin.departments.index')
             ->with('success', __('messages.updated_successfully', ['resource' => __('education_department.departments_title')]));
     }
-    
+
     /**
      * Страница специальностей
      */
     public function specialties(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $query = Specialty::query();
-        
+
         // Поиск
         if ($request->has('search') && $request->search) {
-            $query->where(function($q) use ($request) {
+            $query->where(function ($q) use ($request) {
                 $q->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('short_name', 'like', '%' . $request->search . '%')
-                  ->orWhere('code', 'like', '%' . $request->search . '%')
-                  ->orWhere('description', 'like', '%' . $request->search . '%');
+                    ->orWhere('short_name', 'like', '%' . $request->search . '%')
+                    ->orWhere('code', 'like', '%' . $request->search . '%')
+                    ->orWhere('description', 'like', '%' . $request->search . '%');
             });
         }
-        
+
         // Фильтр по статусу
         if ($request->has('status') && $request->status !== null) {
             $query->where('is_active', $request->status);
         }
-        
+
         $specialties = $query->with('department:id,name')
             ->withCount('groups')
             ->orderBy('name')
             ->get();
-        
+
         return spa('EducationDepartment/Specialties/Index', [
             'specialties' => $specialties,
             'departments' => Department::orderBy('name')->get(['id', 'name']),
         ]);
     }
-    
+
     /**
      * Показать форму создания специальности
      */
     public function createSpecialty()
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $departments = Department::where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name']);
-        
+
         return spa('EducationDepartment/Specialties/Create', [
             'departments' => $departments
         ]);
     }
-    
+
     /**
      * Сохранить новую специальность
      */
     public function storeSpecialty(Request $request)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'short_name' => 'nullable|string|max:100',
@@ -1062,26 +1066,26 @@ class EducationDepartmentController extends Controller
             'is_active' => 'boolean',
             'department_id' => 'nullable|exists:departments,id'
         ]);
-        
+
         Specialty::create($validated);
-        
+
         return redirect()->route('education.specialties.index')
             ->with('success', __('messages.created_successfully', ['resource' => __('education_department.specialties_title')]));
     }
-    
+
     /**
      * Показать форму редактирования специальности
      */
     public function editSpecialty(Specialty $specialty)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $departments = Department::where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name']);
-        
+
         return spa('EducationDepartment/Specialties/Edit', [
             'specialty' => [
                 'id' => $specialty->id,
@@ -1096,16 +1100,16 @@ class EducationDepartmentController extends Controller
             'departments' => $departments
         ]);
     }
-    
+
     /**
      * Обновить специальность
      */
     public function updateSpecialty(Request $request, Specialty $specialty)
     {
         $user = auth()->user();
-        
+
         $this->checkRole($user);
-        
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'short_name' => 'nullable|string|max:100',
@@ -1115,9 +1119,9 @@ class EducationDepartmentController extends Controller
             'is_active' => 'boolean',
             'department_id' => 'nullable|exists:departments,id',
         ]);
-        
+
         $specialty->update($validated);
-        
+
         return redirect()->route('education.specialties.index')
             ->with('success', __('messages.updated_successfully', ['resource' => __('education_department.specialties_title')]));
     }
@@ -1126,7 +1130,7 @@ class EducationDepartmentController extends Controller
     {
         $this->checkRole(auth()->user());
 
-        $schedule->update(['is_active' => ! $schedule->is_active]);
+        $schedule->update(['is_active' => !$schedule->is_active]);
 
         return back()->with('success', 'Статус расписания изменен');
     }
@@ -1135,7 +1139,7 @@ class EducationDepartmentController extends Controller
     {
         $this->checkRole(auth()->user());
 
-        $subject->update(['is_active' => ! $subject->is_active]);
+        $subject->update(['is_active' => !$subject->is_active]);
 
         return back()->with('success', 'Статус предмета изменен');
     }
@@ -1144,7 +1148,7 @@ class EducationDepartmentController extends Controller
     {
         $this->checkRole(auth()->user());
 
-        $department->update(['is_active' => ! $department->is_active]);
+        $department->update(['is_active' => !$department->is_active]);
 
         return back()->with('success', 'Статус кафедры изменен');
     }
@@ -1153,7 +1157,7 @@ class EducationDepartmentController extends Controller
     {
         $this->checkRole(auth()->user());
 
-        $specialty->update(['is_active' => ! $specialty->is_active]);
+        $specialty->update(['is_active' => !$specialty->is_active]);
 
         return back()->with('success', 'Статус специальности изменен');
     }

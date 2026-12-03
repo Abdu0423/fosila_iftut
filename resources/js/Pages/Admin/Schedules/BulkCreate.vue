@@ -92,7 +92,7 @@
                           <v-autocomplete
                             v-model="schedule.department_id"
                             :items="departments"
-                            item-title="name"
+                            :item-title="(d) => d.short_name ? `${d.short_name} — ${d.name}` : d.name"
                             item-value="id"
                             label="Кафедра *"
                             variant="outlined"

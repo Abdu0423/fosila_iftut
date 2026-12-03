@@ -113,11 +113,13 @@ class DepartmentController extends Controller
         $request->merge([
             'faculty_id' => $request->input('faculty_id') ?: null,
             'user_id' => $request->input('user_id') ?: null,
+            'short_name' => $request->filled('short_name') ? trim((string) $request->input('short_name')) : null,
             'code' => $request->filled('code') ? trim((string) $request->input('code')) : null,
         ]);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'short_name' => 'nullable|string|max:100',
             'code' => [
                 'nullable',
                 'string',

@@ -6,7 +6,9 @@
           <v-btn icon="mdi-arrow-left" variant="text" class="mr-2" @click="router.visit('/admin/departments')" />
           <div>
             <h1 class="text-h4 font-weight-bold mb-2">{{ department.name }}</h1>
-            <p class="text-body-1 text-medium-emphasis">Код {{ department.code || '—' }}</p>
+            <p class="text-body-1 text-medium-emphasis">
+              <span v-if="department.short_name">{{ department.short_name }} · </span>Код {{ department.code || '—' }}
+            </p>
           </div>
         </div>
         <div class="d-flex ga-2">
