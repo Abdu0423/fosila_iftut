@@ -1,16 +1,19 @@
 <template>
   <div ref="sheetEl" class="excel-sheet">
-    <v-text-field
-      v-model="search"
-      :label="searchPlaceholder"
-      prepend-inner-icon="mdi-magnify"
-      variant="outlined"
-      density="comfortable"
-      hide-details
-      clearable
-      class="excel-search mb-3"
-      @update:model-value="onSearch"
-    />
+    <div class="d-flex flex-wrap align-center ga-3 mb-3">
+      <v-text-field
+        v-model="search"
+        :label="searchPlaceholder"
+        prepend-inner-icon="mdi-magnify"
+        variant="outlined"
+        density="comfortable"
+        hide-details
+        clearable
+        class="excel-search flex-grow-1"
+        @update:model-value="onSearch"
+      />
+      <slot name="toolbar" />
+    </div>
 
     <div v-if="contextChips.length" class="d-flex flex-wrap ga-2 mb-3">
       <v-chip
@@ -44,6 +47,7 @@
             <th
               v-for="column in sheetColumns"
               :key="column.key"
+              :class="{ 'excel-actions': column.key === addActionKey }"
               :style="column.width ? { width: column.width } : undefined"
             >
               {{ column.title }}
@@ -52,7 +56,11 @@
           <tr class="excel-filter-row">
             <th v-if="selectable" class="excel-check"></th>
             <th class="excel-index"></th>
-            <th v-for="column in sheetColumns" :key="`filter-${column.key}`">
+            <th
+              v-for="column in sheetColumns"
+              :key="`filter-${column.key}`"
+              :class="{ 'excel-actions': column.key === addActionKey }"
+            >
               <v-menu
                 v-if="isFilterable(column)"
                 :model-value="filterMenuKey === column.key"
@@ -66,6 +74,7 @@
                 <template #activator="{ props: menuProps }">
                   <input
                     v-bind="menuProps"
+                    size="1"
                     class="excel-filter-input"
                     :class="{ 'has-value': columnFilters[column.key] }"
                     :value="columnFilters[column.key] || ''"
@@ -115,7 +124,10 @@
                 <td
                   v-for="column in sheetColumns"
                   :key="column.key"
-                  :class="{ 'excel-editable': column.editable && column.editor !== 'slot' }"
+                  :class="{
+                    'excel-editable': column.editable && column.editor !== 'slot',
+                    'excel-actions': column.key === addActionKey,
+                  }"
                   @click="beginEdit(row, column, index)"
                 >
                   <template v-if="isEditing(row, column, index)">
@@ -134,8 +146,10 @@
                     />
                     <input
                       v-else
+                      size="1"
                       class="excel-input"
                       :type="column.editor === 'number' ? 'number' : 'text'"
+                      :step="column.editor === 'number' ? 'any' : undefined"
                       :value="editValue ?? ''"
                       autofocus
                       @click.stop
@@ -162,7 +176,11 @@
             <tr v-else-if="canAdd" key="add-row" class="excel-add-row">
               <td v-if="selectable" class="excel-check"></td>
               <td class="excel-index">+</td>
-              <td v-for="column in sheetColumns" :key="column.key">
+              <td
+                v-for="column in sheetColumns"
+                :key="column.key"
+                :class="{ 'excel-actions': column.key === addActionKey }"
+              >
                 <template v-if="column.editor === 'select'">
                   <v-autocomplete
                     v-model="draft[column.key]"
@@ -180,8 +198,10 @@
                 <template v-else-if="column.editor === 'text' || column.editor === 'number'">
                   <input
                     v-model="draft[column.key]"
+                    size="1"
                     class="excel-input"
                     :type="column.editor === 'number' ? 'number' : 'text'"
+                    :step="column.editor === 'number' ? 'any' : undefined"
                     :placeholder="column.placeholder || column.title"
                     @input="markDirty(column.key)"
                     @keydown.enter="submitAdd"
@@ -726,10 +746,17 @@ function finishEdit(row: Record<string, any>, column: SheetColumn, index: number
   if (!isEditing(row, column, index)) {
     return
   }
-  const next = column.editor === 'number' && value !== '' && value != null ? Number(value) : value
+  let next: unknown = value
+  if (column.editor === 'number' && value !== '' && value != null) {
+    const parsed = Number(String(value).replace(',', '.'))
+    next = Number.isNaN(parsed) ? value : parsed
+  }
   editing.value = null
   const previous = column.editor === 'select' ? cellValue(row, column) : cellText(row, column)
   if (next === previous || (next === '' && (previous == null || previous === ''))) {
+    return
+  }
+  if (column.editor === 'number' && previous !== '' && previous != null && Number(next) === Number(previous)) {
     return
   }
   emit('commit', { row, column, value: next })
@@ -807,7 +834,8 @@ defineExpose({
 
 <style scoped>
 .excel-scroll {
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
   border: 1px solid #d9d3c9;
   border-radius: 12px;
   background: #fff;
@@ -817,18 +845,20 @@ defineExpose({
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  min-width: 720px;
 }
 
 .excel-grid th,
 .excel-grid td {
   border-right: 1px solid #e7e2da;
   border-bottom: 1px solid #e7e2da;
-  padding: 6px 10px;
-  font-size: 14px;
+  padding: 6px 8px;
+  font-size: 13.5px;
+  line-height: 1.35;
   vertical-align: middle;
   background: #fff;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .excel-grid th {
@@ -840,8 +870,15 @@ defineExpose({
   text-align: left;
 }
 
+.excel-actions {
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  width: 1%;
+}
+
 .excel-filter-row th {
-  top: 36px;
+  top: 34px;
   z-index: 2;
   padding: 4px 6px;
   background: #fff;
@@ -850,6 +887,8 @@ defineExpose({
 
 .excel-filter-input {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: 6px;
   background: #f7f4ef;
@@ -872,14 +911,16 @@ defineExpose({
 }
 
 .excel-index {
-  width: 46px;
+  width: 42px;
+  white-space: nowrap !important;
   text-align: center !important;
   color: #8a8175;
   background: #f7f4ef !important;
 }
 
 .excel-check {
-  width: 42px;
+  width: 40px;
+  white-space: nowrap !important;
   text-align: center !important;
   padding: 0 4px !important;
 }
@@ -905,8 +946,23 @@ defineExpose({
   background: #fbfaf7;
 }
 
+.excel-scroll :deep(.v-field__input) {
+  min-width: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 28px;
+  font-size: 13.5px;
+}
+
+.excel-scroll :deep(.v-field__input input) {
+  min-width: 0 !important;
+  width: 100%;
+}
+
 .excel-input {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 0;
   outline: none;
   background: transparent;

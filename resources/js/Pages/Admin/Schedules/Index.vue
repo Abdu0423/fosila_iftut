@@ -51,13 +51,26 @@
 
       <ExcelSheet
         :columns="sheetColumns"
-        :rows="scheduleRows"
+        :rows="filteredScheduleRows"
         can-add
         search-placeholder="Поиск по предмету, группе, преподавателю"
         empty-text="Расписания не найдены"
         @create="createSchedule"
         @commit="updateSchedule"
       >
+        <template #toolbar>
+          <v-select
+            v-model="statusChoice"
+            :items="statusChoiceOptions"
+            item-title="title"
+            item-value="value"
+            label="Статус"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            style="min-width: 170px; max-width: 210px;"
+          />
+        </template>
         <template #cell-teacher_id="{ row }">
           <v-autocomplete
             v-if="canAssignTeacher"
@@ -74,16 +87,6 @@
             @update:model-value="assignTeacher(row, $event)"
           />
           <span v-else>{{ personName(row.teacher) || '—' }}</span>
-        </template>
-        <template #cell-status="{ row }">
-          <v-chip
-            :color="row.is_active ? 'success' : 'error'"
-            size="small"
-            variant="flat"
-            @click.stop="toggleStatus(row)"
-          >
-            {{ row.is_active ? 'Активен' : 'Неактивен' }}
-          </v-chip>
         </template>
         <template #cell-actions="{ row }">
           <v-btn icon="mdi-eye" size="small" variant="text" color="info" @click.stop="navigateTo(`/admin/schedules/${row.id}`)" />
@@ -188,7 +191,23 @@ const bulkAction = ref(null)
 const sortBy = ref([])
 const sortDesc = ref([])
 
+const statusChoice = ref<'all' | 'active' | 'inactive'>('active')
+const statusChoiceOptions = [
+  { title: 'Все', value: 'all' },
+  { title: 'Активен', value: 'active' },
+  { title: 'Неактивен', value: 'inactive' },
+]
+
 const scheduleRows = computed(() => props.schedules?.data || props.schedules || [])
+const filteredScheduleRows = computed(() => {
+  if (statusChoice.value === 'active') {
+    return scheduleRows.value.filter((row) => Boolean(row.is_active))
+  }
+  if (statusChoice.value === 'inactive') {
+    return scheduleRows.value.filter((row) => !row.is_active)
+  }
+  return scheduleRows.value
+})
 
 const subjectOptions = computed(() => (props.subjects || []).map((subject) => ({
   title: subject.name,
@@ -274,12 +293,13 @@ const sheetColumns = computed(() => [
     text: (row) => row.study_year ? String(row.study_year) : ''
   },
   {
-    key: 'status',
-    title: 'Статус',
-    editor: 'slot',
-    filterDefault: 'Активен',
-    filterChoices: ['Активен', 'Неактивен'],
-    text: (row) => row.is_active ? 'Активен' : 'Неактивен'
+    key: 'credits',
+    title: 'Кредит',
+    editable: true,
+    editor: 'number',
+    inherit: true,
+    required: true,
+    text: (row) => row.credits != null ? String(row.credits) : ''
   },
   {
     key: 'actions',
@@ -300,7 +320,7 @@ const schedulePayload = (source) => ({
   group_id: source.group_id,
   semester: Number(source.semester),
   study_year: Number(source.study_year),
-  credits: Number(source.credits || creditsFor(source.group_id, 1)),
+  credits: Number(String(source.credits ?? creditsFor(source.group_id, 1)).replace(',', '.')),
   is_active: source.is_active ?? true,
   scheduled_at: source.scheduled_at || null,
   distance_control_1_date: source.distance_control_1_date || null,
@@ -310,7 +330,7 @@ const schedulePayload = (source) => ({
 const createSchedule = (draft) => {
   router.post('/admin/schedules', schedulePayload({
     ...draft,
-    credits: creditsFor(draft.group_id, 1),
+    credits: draft.credits != null && draft.credits !== '' ? draft.credits : creditsFor(draft.group_id, 1),
     is_active: true
   }))
 }

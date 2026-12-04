@@ -82,8 +82,8 @@ const userOptions = computed(() => (props.users || []).map((user) => ({
 })))
 
 const columns = computed(() => [
-  { key: 'name', title: 'Название', editable: true, editor: 'text', inherit: true, required: true, width: '320px' },
-  { key: 'short_name', title: 'Короткое имя', editable: true, editor: 'text', width: '160px' },
+  { key: 'name', title: 'Название', editable: true, editor: 'text', inherit: true, required: true },
+  { key: 'short_name', title: 'Короткое имя', editable: true, editor: 'text' },
   { key: 'code', title: 'Код', editable: true, editor: 'text', inherit: true },
   {
     key: 'faculty_id',
