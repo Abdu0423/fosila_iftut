@@ -216,6 +216,37 @@ class User extends Authenticatable
         return $department && (int) $schedule->department_id === (int) $department->id;
     }
 
+    public function ownsScheduleFaculty(Schedule $schedule): bool
+    {
+        $faculty = $this->ownedFaculty();
+        if (! $faculty) {
+            return false;
+        }
+
+        $department = $schedule->relationLoaded('department')
+            ? $schedule->department
+            : $schedule->department()->first(['id', 'faculty_id']);
+
+        return $department && (int) $department->faculty_id === (int) $faculty->id;
+    }
+
+    public function canAccessSchedule(Schedule $schedule): bool
+    {
+        if ($this->isDepartment()) {
+            return $this->ownsScheduleDepartment($schedule);
+        }
+
+        if ($this->isFaculty()) {
+            return $this->ownsScheduleFaculty($schedule);
+        }
+
+        if ($this->seesAllTeachingRecords()) {
+            return true;
+        }
+
+        return (int) $schedule->teacher_id === (int) $this->id;
+    }
+
     public function seesAllTeachingRecords(): bool
     {
         return $this->isAdmin()

@@ -137,12 +137,7 @@ class ScheduleController extends Controller
      */
     public function show(Schedule $schedule)
     {
-        $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $teacher = $this->assertScheduleAccess($schedule);
 
         if (! $teacher->isAdmin() && ! $schedule->is_active) {
             abort(403, 'У вас нет доступа к этому расписанию');
@@ -187,12 +182,7 @@ class ScheduleController extends Controller
      */
     public function update(Request $request, Schedule $schedule)
     {
-        $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $this->assertScheduleAccess($schedule);
 
         $request->validate([
             'subject_id' => 'required|exists:subjects,id',
@@ -214,12 +204,7 @@ class ScheduleController extends Controller
      */
     public function destroy(Schedule $schedule)
     {
-        $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $this->assertScheduleAccess($schedule);
 
         $schedule->delete();
 
@@ -300,12 +285,7 @@ class ScheduleController extends Controller
      */
     public function addLesson(Request $request, Schedule $schedule)
     {
-        $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $this->assertScheduleAccess($schedule);
 
         $request->validate([
             'lesson_ids' => 'required|array',
@@ -360,12 +340,7 @@ class ScheduleController extends Controller
      */
     public function removeLesson(Schedule $schedule, Lesson $lesson)
     {
-        $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $this->assertScheduleAccess($schedule);
 
         $schedule->lessons()->detach($lesson->id);
 
@@ -380,12 +355,7 @@ class ScheduleController extends Controller
      */
     public function reorderLessons(Request $request, Schedule $schedule)
     {
-        $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $this->assertScheduleAccess($schedule);
 
         $request->validate([
             'lesson_orders' => 'required|array',
@@ -407,11 +377,7 @@ class ScheduleController extends Controller
 
     public function toggleStatus(Schedule $schedule)
     {
-        $teacher = Auth::user();
-
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id && ! $teacher->isEducationDepartment()) && ! $teacher->isRegistrationCenter() && ! $teacher->isAdmin()) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        $this->assertScheduleAccess($schedule);
 
         $schedule->update(['is_active' => ! $schedule->is_active]);
 
@@ -479,18 +445,30 @@ class ScheduleController extends Controller
         return Storage::disk('public')->download($schedule->methodical_path, $schedule->methodical_name);
     }
 
+    private function assertScheduleAccess(Schedule $schedule): \App\Models\User
+    {
+        $user = Auth::user();
+        abort_unless($user && $user->canAccessSchedule($schedule), 403, 'У вас нет доступа к этому расписанию');
+
+        return $user;
+    }
+
     private function assertCanEditScheduleMaterials(Schedule $schedule): void
     {
         $user = Auth::user();
 
-        if ($user->isDepartment()) {
+        if ($user && $user->isDepartment()) {
             abort_unless($user->ownsScheduleDepartment($schedule), 403, 'Можно изменять только расписание своей кафедры');
 
             return;
         }
 
-        if (! $user->seesAllTeachingRecords() && $schedule->teacher_id !== $user->id) {
-            abort(403, 'У вас нет доступа к этому расписанию');
+        if ($user && $user->isFaculty()) {
+            abort_unless($user->ownsScheduleFaculty($schedule), 403, 'Можно изменять только расписание своего факультета');
+
+            return;
         }
+
+        abort_unless($user && $user->canAccessSchedule($schedule), 403, 'У вас нет доступа к этому расписанию');
     }
 }

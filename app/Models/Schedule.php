@@ -63,11 +63,31 @@ class Schedule extends Model
 
     public function scopeForTeachingUser($query, $user)
     {
-        if ($user && $user->seesAllTeachingRecords()) {
+        if (! $user) {
+            return $query->whereRaw('0 = 1');
+        }
+
+        if ($user->isDepartment()) {
+            $department = $user->ownedDepartment();
+
+            return $department
+                ? $query->where('department_id', $department->id)
+                : $query->whereRaw('0 = 1');
+        }
+
+        if ($user->isFaculty()) {
+            $faculty = $user->ownedFaculty();
+
+            return $faculty
+                ? $query->whereHas('department', fn ($q) => $q->where('faculty_id', $faculty->id))
+                : $query->whereRaw('0 = 1');
+        }
+
+        if ($user->seesAllTeachingRecords()) {
             return $query;
         }
 
-        return $query->where('teacher_id', $user?->id);
+        return $query->where('teacher_id', $user->id);
     }
 
     public function group()

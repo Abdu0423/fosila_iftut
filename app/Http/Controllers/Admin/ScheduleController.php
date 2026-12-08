@@ -36,6 +36,13 @@ class ScheduleController extends Controller
                 $missingDepartment = true;
                 $query->whereRaw('0 = 1');
             }
+        } elseif ($user->isFaculty()) {
+            $faculty = $user->ownedFaculty();
+            if ($faculty) {
+                $query->whereHas('department', fn ($q) => $q->where('faculty_id', $faculty->id));
+            } else {
+                $query->whereRaw('0 = 1');
+            }
         }
         
         // Поиск по предмету, учителю или группе
@@ -145,6 +152,10 @@ class ScheduleController extends Controller
 
         if ($user->isDepartment() && ! $user->ownsScheduleDepartment($schedule)) {
             abort(403, 'Можно назначить учителя только на расписание своей кафедры');
+        }
+
+        if ($user->isFaculty() && ! $user->ownsScheduleFaculty($schedule)) {
+            abort(403, 'Можно назначить учителя только на расписание своего факультета');
         }
 
         $validated = $request->validate([
@@ -564,6 +575,10 @@ class ScheduleController extends Controller
         $user = request()->user();
         if ($user && $user->isDepartment() && ! $user->ownsScheduleDepartment($schedule)) {
             abort(403, 'Доступно только расписание своей кафедры');
+        }
+
+        if ($user && $user->isFaculty() && ! $user->ownsScheduleFaculty($schedule)) {
+            abort(403, 'Доступно только расписание своего факультета');
         }
     }
 }

@@ -29,6 +29,10 @@ class TestPolicy
             return $test->schedule && $user->ownsScheduleDepartment($test->schedule);
         }
 
+        if ($user->isFaculty()) {
+            return $test->schedule && $user->ownsScheduleFaculty($test->schedule);
+        }
+
         return $test->schedule && $test->schedule->teacher_id === $user->id;
     }
 
