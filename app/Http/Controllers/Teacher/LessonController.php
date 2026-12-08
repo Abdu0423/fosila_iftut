@@ -55,11 +55,7 @@ class LessonController extends Controller
     public function showSchedule(Schedule $schedule)
     {
         $teacher = Auth::user();
-        
-        // Проверяем, что расписание принадлежит текущему учителю
-        if (! $teacher->seesAllTeachingRecords() && ($schedule->teacher_id !== $teacher->id)) {
-            abort(403, 'У вас нет доступа к этому расписанию');
-        }
+        abort_unless($teacher && $teacher->canAccessSchedule($schedule), 403, 'У вас нет доступа к этому расписанию');
 
         // Загружаем уроки расписания с данными
         $schedule->load([
@@ -196,9 +192,9 @@ class LessonController extends Controller
             $teacher = Auth::user();
             \Log::info('Учитель найден', ['teacher_id' => $teacher->id]);
             
-            // Проверяем, что расписание принадлежит учителю
-            $schedule = Schedule::where('id', $request->schedule_id)
-                ->when(! $teacher->seesAllTeachingRecords(), fn ($q) => $q->where('teacher_id', $teacher->id))
+            // Проверяем, что расписание доступно пользователю
+            $schedule = Schedule::forTeachingUser($teacher)
+                ->where('id', $request->schedule_id)
                 ->firstOrFail();
             
             \Log::info('Расписание найдено', ['schedule_id' => $schedule->id, 'subject_id' => $schedule->subject_id]);
@@ -272,15 +268,7 @@ class LessonController extends Controller
     public function show(Lesson $lesson)
     {
         $teacher = Auth::user();
-        
-        // Проверяем, что урок принадлежит расписанию учителя
-        $schedule = $lesson->schedules()
-            ->when(! $teacher->seesAllTeachingRecords(), fn ($q) => $q->where('teacher_id', $teacher->id))
-            ->first();
-
-        if (!$schedule) {
-            abort(403, 'У вас нет доступа к этому уроку');
-        }
+        $schedule = $this->findAuthorizedLessonSchedule($lesson, $teacher);
 
         $lesson->load(['subject', 'schedules.group', 'schedules.subject']);
 
@@ -296,15 +284,7 @@ class LessonController extends Controller
     public function edit(Lesson $lesson)
     {
         $teacher = Auth::user();
-        
-        // Проверяем, что урок принадлежит расписанию учителя
-        $schedule = $lesson->schedules()
-            ->when(! $teacher->seesAllTeachingRecords(), fn ($q) => $q->where('teacher_id', $teacher->id))
-            ->first();
-
-        if (!$schedule) {
-            abort(403, 'У вас нет доступа к этому уроку');
-        }
+        $this->findAuthorizedLessonSchedule($lesson, $teacher);
 
         // Получаем расписания учителя для выбора
         $schedules = Schedule::forTeachingUser($teacher)
@@ -324,15 +304,7 @@ class LessonController extends Controller
     public function update(Request $request, Lesson $lesson)
     {
         $teacher = Auth::user();
-        
-        // Проверяем, что урок принадлежит расписанию учителя
-        $schedule = $lesson->schedules()
-            ->when(! $teacher->seesAllTeachingRecords(), fn ($q) => $q->where('teacher_id', $teacher->id))
-            ->first();
-
-        if (!$schedule) {
-            abort(403, 'У вас нет доступа к этому уроку');
-        }
+        $schedule = $this->findAuthorizedLessonSchedule($lesson, $teacher);
 
         $request->validate([
             'title' => 'required|string|max:255',
@@ -342,8 +314,8 @@ class LessonController extends Controller
         ]);
 
         // Получаем новое расписание для обновления subject_id
-        $newSchedule = Schedule::where('id', $request->schedule_id)
-            ->when(! $teacher->seesAllTeachingRecords(), fn ($q) => $q->where('teacher_id', $teacher->id))
+        $newSchedule = Schedule::forTeachingUser($teacher)
+            ->where('id', $request->schedule_id)
             ->firstOrFail();
 
         $updateData = [
@@ -386,15 +358,7 @@ class LessonController extends Controller
     public function destroy(Lesson $lesson)
     {
         $teacher = Auth::user();
-        
-        // Проверяем, что урок принадлежит расписанию учителя
-        $schedule = $lesson->schedules()
-            ->when(! $teacher->seesAllTeachingRecords(), fn ($q) => $q->where('teacher_id', $teacher->id))
-            ->first();
-
-        if (!$schedule) {
-            abort(403, 'У вас нет доступа к этому уроку');
-        }
+        $this->findAuthorizedLessonSchedule($lesson, $teacher);
 
         // Удаляем файл если он существует
         if ($lesson->file_path && \Storage::disk('public')->exists($lesson->file_path)) {
@@ -407,5 +371,17 @@ class LessonController extends Controller
             ->with('success', 'Урок успешно удален!');
     }
 
+    private function findAuthorizedLessonSchedule(Lesson $lesson, User $user): Schedule
+    {
+        $schedule = $lesson->schedules()
+            ->forTeachingUser($user)
+            ->first();
+
+        if (! $schedule) {
+            abort(403, 'У вас нет доступа к этому уроку');
+        }
+
+        return $schedule;
+    }
 
 }
