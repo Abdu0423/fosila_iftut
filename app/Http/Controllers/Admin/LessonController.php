@@ -147,8 +147,8 @@ class LessonController extends Controller
      */
     public function create()
     {
-        // Получаем расписания с их предметами
-        $schedules = Schedule::with(['subject', 'group', 'teacher'])->get();
+        // Получаем активные расписания с их предметами
+        $schedules = Schedule::where('is_active', true)->with(['subject', 'group', 'teacher'])->get();
         $totalLessons = Lesson::count();
 
 
@@ -231,8 +231,16 @@ class LessonController extends Controller
         // Загружаем урок с его расписаниями
         $lesson->load(['schedules.subject', 'schedules.group', 'schedules.teacher']);
         
-        // Получаем все расписания с их предметами
-        $schedules = \App\Models\Schedule::with(['subject', 'group', 'teacher'])->get();
+        // Получаем активные расписания (и текущие привязанные к уроку)
+        $attachedScheduleIds = $lesson->schedules->pluck('id')->all();
+        $schedules = \App\Models\Schedule::where(function ($query) use ($attachedScheduleIds) {
+                $query->where('is_active', true);
+                if (! empty($attachedScheduleIds)) {
+                    $query->orWhereIn('id', $attachedScheduleIds);
+                }
+            })
+            ->with(['subject', 'group', 'teacher'])
+            ->get();
 
         return spa('Admin/Lessons/Edit', [
             'lesson' => $lesson,

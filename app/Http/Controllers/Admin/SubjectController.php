@@ -64,7 +64,7 @@ class SubjectController extends Controller
      */
     public function create()
     {
-        $departments = Department::all();
+        $departments = Department::where('is_active', true)->orderBy('name')->get();
         
         // \Log::info('Subjects Create - Departments loaded', ['count' => $departments->count()]);
 
@@ -109,7 +109,14 @@ class SubjectController extends Controller
      */
     public function edit(Subject $subject)
     {
-        $departments = Department::all();
+        $departments = Department::where(function ($query) use ($subject) {
+                $query->where('is_active', true);
+                if ($subject->department_id) {
+                    $query->orWhere('id', $subject->department_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
         $subject->load('department');
         
         // \Log::info('Subjects Edit - Loading subject', [

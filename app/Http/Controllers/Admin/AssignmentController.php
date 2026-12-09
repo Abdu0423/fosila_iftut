@@ -70,8 +70,8 @@ class AssignmentController extends Controller
     public function create()
     {
         $lessons = Lesson::all();
-        $schedules = Schedule::with(['subject', 'group'])->get();
-        $groups = Group::all();
+        $schedules = Schedule::where('is_active', true)->with(['subject', 'group'])->get();
+        $groups = Group::where('status', 'active')->orderBy('name')->get();
         $teachers = User::whereHas('role', function($q) {
             $q->where('name', 'teacher');
         })->get();
@@ -134,8 +134,22 @@ class AssignmentController extends Controller
         $assignment->load(['lesson', 'schedule', 'group', 'teacher']);
         
         $lessons = Lesson::all();
-        $schedules = Schedule::with(['subject', 'group'])->get();
-        $groups = Group::all();
+        $schedules = Schedule::where(function ($query) use ($assignment) {
+                $query->where('is_active', true);
+                if ($assignment->schedule_id) {
+                    $query->orWhere('id', $assignment->schedule_id);
+                }
+            })
+            ->with(['subject', 'group'])
+            ->get();
+        $groups = Group::where(function ($query) use ($assignment) {
+                $query->where('status', 'active');
+                if ($assignment->group_id) {
+                    $query->orWhere('id', $assignment->group_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
         $teachers = User::whereHas('role', function($q) {
             $q->where('name', 'teacher');
         })->get();

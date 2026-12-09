@@ -25,7 +25,7 @@ class DepartmentController extends Controller
 
         return spa('Admin/Departments/Index', [
             'departments' => $departments,
-            'faculties' => Faculty::orderBy('name')->get(['id', 'name']),
+            'faculties' => Faculty::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'users' => $this->staffUsers(),
         ]);
     }
@@ -33,7 +33,7 @@ class DepartmentController extends Controller
     public function create()
     {
         return spa('Admin/Departments/Create', [
-            'faculties' => Faculty::orderBy('name')->get(['id', 'name']),
+            'faculties' => Faculty::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'users' => $this->staffUsers(),
         ]);
     }
@@ -70,7 +70,14 @@ class DepartmentController extends Controller
     {
         return spa('Admin/Departments/Edit', [
             'department' => $department,
-            'faculties' => Faculty::orderBy('name')->get(['id', 'name']),
+            'faculties' => Faculty::where(function ($query) use ($department) {
+                    $query->where('is_active', true);
+                    if ($department->faculty_id) {
+                        $query->orWhere('id', $department->faculty_id);
+                    }
+                })
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'users' => $this->staffUsers(),
         ]);
     }

@@ -204,8 +204,8 @@ class UserController extends Controller
         return spa('Admin/Users/Create', [
             'roles' => $roles,
             'groups' => $this->groupOptions(),
-            'departments' => Department::orderBy('name')->get(['id', 'name']),
-            'faculties' => Faculty::orderBy('name')->get(['id', 'name']),
+            'departments' => $this->departmentOptions(),
+            'faculties' => $this->facultyOptions(),
         ]);
     }
 
@@ -314,6 +314,9 @@ class UserController extends Controller
             ];
         });
 
+        $departmentId = Department::where('user_id', $user->id)->value('id');
+        $facultyId = Faculty::where('user_id', $user->id)->value('id');
+
         return spa('Admin/Users/Edit', [
             'user' => [
                 'id' => $user->id,
@@ -328,22 +331,29 @@ class UserController extends Controller
                 'role_id' => $user->role_id ? (int) $user->role_id : null,
                 'group_id' => $user->group_id ? (int) $user->group_id : null,
                 'group_name' => $user->group?->name,
-                'department_id' => Department::where('user_id', $user->id)->value('id'),
-                'faculty_id' => Faculty::where('user_id', $user->id)->value('id'),
+                'department_id' => $departmentId,
+                'faculty_id' => $facultyId,
                 'created_at' => $user->created_at ? $user->created_at->copy()->timezone('Asia/Dushanbe')->format('d.m.Y H:i') : 'Не указано',
                 'updated_at' => $user->updated_at ? $user->updated_at->copy()->timezone('Asia/Dushanbe')->format('d.m.Y H:i') : 'Не указано',
                 'email_verified_at' => $user->email_verified_at
             ],
             'roles' => $roles,
-            'groups' => $this->groupOptions(),
-            'departments' => Department::orderBy('name')->get(['id', 'name']),
-            'faculties' => Faculty::orderBy('name')->get(['id', 'name']),
+            'groups' => $this->groupOptions($user->group_id ? (int) $user->group_id : null),
+            'departments' => $this->departmentOptions($departmentId ? (int) $departmentId : null),
+            'faculties' => $this->facultyOptions($facultyId ? (int) $facultyId : null),
         ]);
     }
 
-    private function groupOptions()
+    private function groupOptions(?int $includeId = null)
     {
-        return Group::orderBy('name')
+        return Group::query()
+            ->where(function ($query) use ($includeId) {
+                $query->where('status', 'active');
+                if ($includeId) {
+                    $query->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
             ->get()
             ->map(function ($group) {
                 $displayName = ($group->enrollment_year && $group->graduation_year)
@@ -356,6 +366,32 @@ class UserController extends Controller
                     'display_name' => $displayName,
                 ];
             });
+    }
+
+    private function departmentOptions(?int $includeId = null)
+    {
+        return Department::query()
+            ->where(function ($query) use ($includeId) {
+                $query->where('is_active', true);
+                if ($includeId) {
+                    $query->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    private function facultyOptions(?int $includeId = null)
+    {
+        return Faculty::query()
+            ->where(function ($query) use ($includeId) {
+                $query->where('is_active', true);
+                if ($includeId) {
+                    $query->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
     }
 
     /**

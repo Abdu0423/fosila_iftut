@@ -55,7 +55,7 @@ class SyllabusController extends Controller
      */
     public function create()
     {
-        $subjects = Subject::orderBy('name')->get()->map(function ($subject) {
+        $subjects = Subject::where('is_active', true)->orderBy('name')->get()->map(function ($subject) {
             return [
                 'id' => $subject->id,
                 'name' => $subject->name,

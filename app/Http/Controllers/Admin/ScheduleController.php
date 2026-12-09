@@ -86,8 +86,8 @@ class ScheduleController extends Controller
 
         $schedules = $query->get();
 
-        $subjects = Subject::query()->orderBy('name')->get(['id', 'name']);
-        $groups = Group::query()->orderBy('name')->get(['id', 'name']);
+        $subjects = $this->subjectOptions();
+        $groups = $this->groupOptions();
         $departments = $this->departmentOptions();
 
         $teachers = collect();
@@ -172,8 +172,8 @@ class ScheduleController extends Controller
      */
     public function create()
     {
-        $subjects = Subject::all();
-        $groups = Group::all();
+        $subjects = $this->subjectOptions();
+        $groups = $this->groupOptions();
         $departments = $this->departmentOptions();
         $syllabuses = Syllabus::with(['creator'])->get();
         $lessons = Lesson::with(['subject'])->get();
@@ -243,9 +243,9 @@ class ScheduleController extends Controller
             $query->whereIn('exam_type', ['periodic', 'final'])->orderBy('exam_type')->orderBy('id');
         }]);
         
-        $subjects = Subject::all();
-        $groups = Group::all();
-        $departments = $this->departmentOptions();
+        $subjects = $this->subjectOptions($schedule->subject_id);
+        $groups = $this->groupOptions($schedule->group_id);
+        $departments = $this->departmentOptions($schedule->department_id);
         $syllabuses = Syllabus::with(['creator'])->get();
         $lessons = Lesson::with(['subject'])->get();
 
@@ -420,7 +420,7 @@ class ScheduleController extends Controller
     public function bulkCreate()
     {
         $lessons = Lesson::with(['subject'])->get();
-        $groups = Group::all();
+        $groups = $this->groupOptions();
         $departments = $this->departmentOptions();
 
         return spa('Admin/Schedules/BulkCreate', [
@@ -528,9 +528,43 @@ class ScheduleController extends Controller
         return response()->json(['success' => true]);
     }
 
-    private function departmentOptions()
+    private function subjectOptions(?int $includeId = null)
     {
-        return Department::orderBy('name')->get(['id', 'name', 'short_name']);
+        return Subject::query()
+            ->where(function ($query) use ($includeId) {
+                $query->where('is_active', true);
+                if ($includeId) {
+                    $query->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    private function groupOptions(?int $includeId = null)
+    {
+        return Group::query()
+            ->where(function ($query) use ($includeId) {
+                $query->where('status', 'active');
+                if ($includeId) {
+                    $query->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    private function departmentOptions(?int $includeId = null)
+    {
+        return Department::query()
+            ->where(function ($query) use ($includeId) {
+                $query->where('is_active', true);
+                if ($includeId) {
+                    $query->orWhere('id', $includeId);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'short_name']);
     }
 
     private function validateSchedulePayload(Request $request, array $extraRules = []): array

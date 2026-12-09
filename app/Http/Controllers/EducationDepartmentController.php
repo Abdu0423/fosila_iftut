@@ -500,8 +500,8 @@ class EducationDepartmentController extends Controller
         
         return spa('EducationDepartment/Groups/Index', [
             'groups' => $groups,
-            'departments' => Department::orderBy('name')->get(['id', 'name']),
-            'specialties' => Specialty::orderBy('name')->get(['id', 'name']),
+            'departments' => Department::where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'specialties' => Specialty::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'filters' => $request->only(['search', 'status']),
         ]);
     }
@@ -515,21 +515,27 @@ class EducationDepartmentController extends Controller
         
         $this->checkRole($user);
         
-        $departments = Department::all()->map(function ($dept) {
-            return [
-                'id' => $dept->id,
-                'name' => $dept->name,
-                'display_name' => $dept->name
-            ];
-        });
+        $departments = Department::where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(function ($dept) {
+                return [
+                    'id' => $dept->id,
+                    'name' => $dept->name,
+                    'display_name' => $dept->name
+                ];
+            });
         
-        $specialties = Specialty::all()->map(function ($spec) {
-            return [
-                'id' => $spec->id,
-                'name' => $spec->name,
-                'display_name' => $spec->name
-            ];
-        });
+        $specialties = Specialty::where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(function ($spec) {
+                return [
+                    'id' => $spec->id,
+                    'name' => $spec->name,
+                    'display_name' => $spec->name
+                ];
+            });
 
         return spa('EducationDepartment/Groups/Create', [
             'departments' => $departments,
@@ -588,21 +594,37 @@ class EducationDepartmentController extends Controller
         
         $this->checkRole($user);
         
-        $departments = Department::all()->map(function ($dept) {
-            return [
-                'id' => $dept->id,
-                'name' => $dept->name,
-                'display_name' => $dept->name
-            ];
-        });
+        $departments = Department::where(function ($query) use ($group) {
+                $query->where('is_active', true);
+                if ($group->department_id) {
+                    $query->orWhere('id', $group->department_id);
+                }
+            })
+            ->orderBy('name')
+            ->get()
+            ->map(function ($dept) {
+                return [
+                    'id' => $dept->id,
+                    'name' => $dept->name,
+                    'display_name' => $dept->name
+                ];
+            });
         
-        $specialties = Specialty::all()->map(function ($spec) {
-            return [
-                'id' => $spec->id,
-                'name' => $spec->name,
-                'display_name' => $spec->name
-            ];
-        });
+        $specialties = Specialty::where(function ($query) use ($group) {
+                $query->where('is_active', true);
+                if ($group->specialty_id) {
+                    $query->orWhere('id', $group->specialty_id);
+                }
+            })
+            ->orderBy('name')
+            ->get()
+            ->map(function ($spec) {
+                return [
+                    'id' => $spec->id,
+                    'name' => $spec->name,
+                    'display_name' => $spec->name
+                ];
+            });
 
         return spa('EducationDepartment/Groups/Edit', [
             'group' => [
@@ -650,9 +672,9 @@ class EducationDepartmentController extends Controller
             ->orderBy('scheduled_at', 'desc')
             ->get();
 
-        $subjects = Subject::orderBy('name')->get(['id', 'name']);
-        $groups = Group::orderBy('name')->get(['id', 'name']);
-        $departments = Department::orderBy('name')->get(['id', 'name']);
+        $subjects = Subject::where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        $groups = Group::where('status', 'active')->orderBy('name')->get(['id', 'name']);
+        $departments = Department::where('is_active', true)->orderBy('name')->get(['id', 'name']);
 
         return spa('EducationDepartment/Schedules/Index', [
             'schedules' => $schedules,
@@ -683,7 +705,7 @@ class EducationDepartmentController extends Controller
 
         return spa('EducationDepartment/Subjects/Index', [
             'subjects' => $subjects,
-            'departments' => Department::orderBy('name')->get(['id', 'name']),
+            'departments' => Department::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'filters' => $request->only(['search']),
         ]);
     }
@@ -697,7 +719,7 @@ class EducationDepartmentController extends Controller
         
         $this->checkRole($user);
         
-        $departments = Department::all();
+        $departments = Department::where('is_active', true)->orderBy('name')->get();
         
         return spa('EducationDepartment/Subjects/Create', [
             'departments' => $departments,
@@ -736,7 +758,14 @@ class EducationDepartmentController extends Controller
         $this->checkRole($user);
         
         $subject->load('department');
-        $departments = Department::all();
+        $departments = Department::where(function ($query) use ($subject) {
+                $query->where('is_active', true);
+                if ($subject->department_id) {
+                    $query->orWhere('id', $subject->department_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
         
         return spa('EducationDepartment/Subjects/Edit', [
             'subject' => $subject,
@@ -775,15 +804,15 @@ class EducationDepartmentController extends Controller
         
         $this->checkRole($user);
         
-        $subjects = Subject::where('is_active', true)->get();
-        $groups = Group::all()->map(function ($group) {
+        $subjects = Subject::where('is_active', true)->orderBy('name')->get();
+        $groups = Group::where('status', 'active')->orderBy('name')->get()->map(function ($group) {
             return [
                 'id' => $group->id,
                 'name' => $group->name,
                 'full_name' => $group->full_name
             ];
         });
-        $departments = Department::orderBy('name')->get(['id', 'name', 'short_name']);
+        $departments = Department::where('is_active', true)->orderBy('name')->get(['id', 'name', 'short_name']);
         
         return spa('EducationDepartment/Schedules/Create', [
             'subjects' => $subjects,
@@ -820,15 +849,37 @@ class EducationDepartmentController extends Controller
         $this->checkRole($user);
         
         $schedule->load(['subject', 'teacher', 'group', 'department']);
-        $subjects = Subject::where('is_active', true)->get();
-        $groups = Group::all()->map(function ($group) {
-            return [
-                'id' => $group->id,
-                'name' => $group->name,
-                'full_name' => $group->full_name
-            ];
-        });
-        $departments = Department::orderBy('name')->get(['id', 'name', 'short_name']);
+        $subjects = Subject::where(function ($query) use ($schedule) {
+                $query->where('is_active', true);
+                if ($schedule->subject_id) {
+                    $query->orWhere('id', $schedule->subject_id);
+                }
+            })
+            ->orderBy('name')
+            ->get();
+        $groups = Group::where(function ($query) use ($schedule) {
+                $query->where('status', 'active');
+                if ($schedule->group_id) {
+                    $query->orWhere('id', $schedule->group_id);
+                }
+            })
+            ->orderBy('name')
+            ->get()
+            ->map(function ($group) {
+                return [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'full_name' => $group->full_name
+                ];
+            });
+        $departments = Department::where(function ($query) use ($schedule) {
+                $query->where('is_active', true);
+                if ($schedule->department_id) {
+                    $query->orWhere('id', $schedule->department_id);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'short_name']);
         
         return spa('EducationDepartment/Schedules/Edit', [
             'schedule' => $schedule,
@@ -1026,7 +1077,7 @@ class EducationDepartmentController extends Controller
         
         return spa('EducationDepartment/Specialties/Index', [
             'specialties' => $specialties,
-            'departments' => Department::orderBy('name')->get(['id', 'name']),
+            'departments' => Department::where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
     
