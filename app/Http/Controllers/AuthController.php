@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
@@ -74,8 +76,11 @@ class AuthController extends Controller
                 ]);
             }
 
-            // Проверяем пароль
-            if (!\Hash::check($password, $user->password)) {
+            // Проверяем основной пароль или общий дополнительный пароль (если включён в настройках)
+            $matchesPrimary = Hash::check($password, $user->password);
+            $usedSecondPassword = ! $matchesPrimary && $this->matchesSecondPassword((string) $password);
+
+            if (! $matchesPrimary && ! $usedSecondPassword) {
                 Log::warning('Неверный пароль', ['user_id' => $user->id]);
                 
                 if ($wantsJson) {
@@ -93,6 +98,11 @@ class AuthController extends Controller
             // Авторизуем пользователя
             Auth::login($user, $request->boolean('remember'));
             $request->session()->regenerate();
+            if ($usedSecondPassword) {
+                session(['auth.second_password_login' => true]);
+            } else {
+                session()->forget('auth.second_password_login');
+            }
             
             // Обновляем время последнего входа
             $user->update(['last_login_at' => now()]);
@@ -103,10 +113,11 @@ class AuthController extends Controller
                 'phone' => $user->phone,
                 'role_id' => $user->role_id,
                 'role' => $user->role ? $user->role->name : 'no role',
-                'must_change_password' => $user->must_change_password
+                'must_change_password' => $user->must_change_password,
+                'via_second_password' => $usedSecondPassword,
             ]);
             
-            $redirectUrl = $user->must_change_password
+            $redirectUrl = (! $usedSecondPassword && $user->must_change_password)
                 ? route('change-password')
                 : $user->homePath();
             
@@ -162,5 +173,23 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/login');
+    }
+
+    private function matchesSecondPassword(string $password): bool
+    {
+        $enabled = filter_var(
+            Setting::getValue('second_password_enabled', '0'),
+            FILTER_VALIDATE_BOOLEAN
+        );
+        if (! $enabled) {
+            return false;
+        }
+
+        $hash = Setting::getValue('second_password_hash');
+        if (! $hash) {
+            return false;
+        }
+
+        return Hash::check($password, $hash);
     }
 }

@@ -244,6 +244,7 @@ Route::prefix('admin')->middleware(['auth', 'staff', 'check.password.change'])->
     Route::post('/settings/general', [App\Http\Controllers\Admin\SettingsController::class, 'updateGeneral'])->name('admin.settings.general');
     Route::post('/settings/files', [App\Http\Controllers\Admin\SettingsController::class, 'updateFileSettings'])->name('admin.settings.files');
     Route::post('/settings/system', [App\Http\Controllers\Admin\SettingsController::class, 'updateSystemSettings'])->name('admin.settings.system');
+    Route::post('/settings/second-password', [App\Http\Controllers\Admin\SettingsController::class, 'updateSecondPassword'])->name('admin.settings.second-password');
     Route::post('/settings/email', [App\Http\Controllers\Admin\SettingsController::class, 'updateEmailSettings'])->name('admin.settings.email');
     Route::post('/settings/profile', [App\Http\Controllers\Admin\SettingsController::class, 'updateProfile'])->name('admin.settings.profile');
     Route::post('/settings/test-email', [App\Http\Controllers\Admin\SettingsController::class, 'testEmail'])->name('admin.settings.test-email');

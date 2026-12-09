@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <AdminApp>
     <v-container fluid>
       <!-- Заголовок -->
@@ -58,6 +58,10 @@
               <v-tab value="system">
                 <v-icon start>mdi-server</v-icon>
                 Система
+              </v-tab>
+              <v-tab value="second-password">
+                <v-icon start>mdi-key-variant</v-icon>
+                Второй пароль
               </v-tab>
               <v-tab value="email">
                 <v-icon start>mdi-email</v-icon>
@@ -265,6 +269,67 @@
                         color="primary"
                         type="submit"
                         :loading="systemForm.processing"
+                      >
+                        Сохранить
+                      </v-btn>
+                    </v-card-actions>
+                  </v-form>
+                </v-card-text>
+              </v-window-item>
+
+              <!-- Второй пароль для входа -->
+              <v-window-item value="second-password">
+                <v-card-text>
+                  <v-alert
+                    :type="props.settings.second_password_configured ? 'info' : 'warning'"
+                    variant="tonal"
+                    class="mb-4"
+                  >
+                    <span v-if="props.settings.second_password_configured">
+                      Дополнительный пароль задан. Когда переключатель включён, администратор может войти под любым номером телефона с этим паролем.
+                    </span>
+                    <span v-else>
+                      Дополнительный пароль ещё не задан. Укажите пароль и при необходимости включите вход с ним.
+                    </span>
+                  </v-alert>
+
+                  <v-form @submit.prevent="updateSecondPassword">
+                    <v-row>
+                      <v-col cols="12">
+                        <v-switch
+                          v-model="secondPasswordForm.enabled"
+                          label="Разрешить вход с дополнительным паролем"
+                          color="primary"
+                          hide-details
+                        ></v-switch>
+                      </v-col>
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model="secondPasswordForm.password"
+                          label="Новый дополнительный пароль"
+                          type="password"
+                          variant="outlined"
+                          :error-messages="secondPasswordForm.errors.password"
+                          :hint="props.settings.second_password_configured ? 'Оставьте пустым, чтобы сохранить текущий пароль' : 'Минимум 4 символа'"
+                          persistent-hint
+                        ></v-text-field>
+                      </v-col>
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model="secondPasswordForm.password_confirmation"
+                          label="Подтвердите дополнительный пароль"
+                          type="password"
+                          variant="outlined"
+                          :error-messages="secondPasswordForm.errors.password_confirmation"
+                        ></v-text-field>
+                      </v-col>
+                    </v-row>
+                    <v-card-actions>
+                      <v-spacer></v-spacer>
+                      <v-btn
+                        color="primary"
+                        type="submit"
+                        :loading="secondPasswordForm.processing"
                       >
                         Сохранить
                       </v-btn>
@@ -545,6 +610,12 @@ const systemForm = useForm({
   backup_frequency: props.settings.backup_frequency,
 })
 
+const secondPasswordForm = useForm({
+  enabled: Boolean(props.settings.second_password_enabled),
+  password: '',
+  password_confirmation: '',
+})
+
 const emailForm = useForm({
   smtp_host: props.settings.smtp_host,
   smtp_port: props.settings.smtp_port,
@@ -584,6 +655,17 @@ const updateFileSettings = () => {
 
 const updateSystemSettings = () => {
   systemForm.post('/admin/settings/system', {
+    onError: (errors) => {
+      console.error('Ошибки валидации:', errors)
+    }
+  })
+}
+
+const updateSecondPassword = () => {
+  secondPasswordForm.post('/admin/settings/second-password', {
+    onSuccess: () => {
+      secondPasswordForm.reset('password', 'password_confirmation')
+    },
     onError: (errors) => {
       console.error('Ошибки валидации:', errors)
     }

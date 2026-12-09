@@ -32,6 +32,10 @@ class CheckPasswordChange
             return $next($request);
         }
 
+        if ($request->session()->get('auth.second_password_login')) {
+            return $next($request);
+        }
+
         // Если пользователь должен сменить пароль
         if ($user->must_change_password) {
             return redirect()->route('change-password')

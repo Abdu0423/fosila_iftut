@@ -34,6 +34,8 @@ class SettingsController extends Controller
                 'smtp_username' => $settings['smtp_username'] ?? config('mail.mailers.smtp.username', ''),
                 'smtp_password' => $settings['smtp_password'] ?? '',
                 'smtp_encryption' => $settings['smtp_encryption'] ?? (config('mail.mailers.smtp.encryption') ?: 'tls'),
+                'second_password_enabled' => $this->flag($settings['second_password_enabled'] ?? false),
+                'second_password_configured' => ! empty($settings['second_password_hash']),
             ],
             'timezones' => [
                 ['value' => 'Asia/Dushanbe', 'text' => 'Таджикистан (UTC+5)'],
@@ -160,6 +162,47 @@ class SettingsController extends Controller
         }
 
         return redirect()->back()->with('success', 'Системные настройки обновлены успешно!');
+    }
+
+    public function updateSecondPassword(Request $request)
+    {
+        abort_unless($request->user()?->isAdmin(), 403, 'Только администратор может изменять второй пароль');
+
+        $enabled = $request->boolean('enabled');
+        $existingHash = Setting::getValue('second_password_hash');
+
+        $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'password' => [
+                Rule::requiredIf(fn () => $enabled && empty($existingHash)),
+                'nullable',
+                'string',
+                'min:4',
+                'confirmed',
+            ],
+        ], [
+            'password.required' => 'Задайте дополнительный пароль перед включением входа.',
+            'password.min' => 'Пароль должен содержать минимум 4 символа.',
+            'password.confirmed' => 'Пароли не совпадают.',
+        ]);
+
+        Setting::setValue(
+            'second_password_enabled',
+            $enabled ? '1' : '0',
+            'boolean',
+            'Разрешить вход с дополнительным паролем'
+        );
+
+        if ($request->filled('password')) {
+            Setting::setValue(
+                'second_password_hash',
+                Hash::make((string) $request->input('password')),
+                'string',
+                'Хэш дополнительного пароля для входа'
+            );
+        }
+
+        return redirect()->back()->with('success', 'Настройки дополнительного пароля обновлены!');
     }
 
     public function updateEmailSettings(Request $request)
